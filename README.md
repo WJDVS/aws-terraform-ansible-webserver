@@ -130,3 +130,38 @@ git check-ignore -v test.pem terraform/terraform.tfstate terraform/terraform.tfv
 **Verification:** `git check-ignore -v` shows the rule that blocks each sensitive file.
 
 ![Folder structure and .gitignore test](docs/screenshots/phase1-step4-folder-structure.png)
+
+### Step 1.5 – Create the EC2 Key Pair
+
+To finish the setup, I created an SSH key pair so Ansible can connect securely to the EC2 instance. AWS stores the public key, and the private key stays on my workstation, outside this repository.
+
+| Setting | Value |
+|---|---|
+| Key pair name | `aws-terraform-ansible-webserver-key` |
+| Type | ED25519 |
+| Private key location | `~/.ssh/aws-terraform-ansible-webserver-key.pem` |
+| File permissions | `400` (readable only by me) |
+| Tag | `Project = aws-terraform-ansible-webserver` |
+
+**Commands**
+
+```bash
+mkdir -p ~/.ssh
+chmod 700 ~/.ssh
+aws ec2 create-key-pair \
+  --region us-east-1 \
+  --key-name aws-terraform-ansible-webserver-key \
+  --key-type ed25519 \
+  --key-format pem \
+  --tag-specifications 'ResourceType=key-pair,Tags=[{Key=Project,Value=aws-terraform-ansible-webserver}]' \
+  --query 'KeyMaterial' \
+  --output text > ~/.ssh/aws-terraform-ansible-webserver-key.pem
+chmod 400 ~/.ssh/aws-terraform-ansible-webserver-key.pem
+ls -l ~/.ssh/aws-terraform-ansible-webserver-key.pem
+```
+
+**Verification:** the file permissions show `-r--------`, and the key pair appears in the EC2 console in `us-east-1`.
+
+**Note:** this key pair is created manually, so `terraform destroy` does not remove it. It is deleted separately during cleanup.
+
+![Private key permissions and EC2 key pair details](docs/screenshots/phase1-step5-ec2-key-pair.png)
