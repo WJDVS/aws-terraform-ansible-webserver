@@ -1,13 +1,42 @@
 # aws-terraform-ansible-webserver
-Terraform provisions AWS, Ansible configures EC2, and Nginx serves a Hello, World! page.
+
+## Overview
+
+This project deploys a "Hello, World!" web page on AWS using code instead of manual setup. Terraform creates the infrastructure, Ansible configures the EC2 server, and Nginx serves the page to visitors.
+
+## Architecture
+
+![Architecture diagram](docs/architecture.png)
+
+## Repository Structure
+
+```text
+aws-terraform-ansible-webserver/
+├── terraform/      Creates the AWS resources
+├── ansible/        Configures the EC2 instance
+├── site/           Holds the web page
+├── docs/           Architecture diagram and screenshots
+├── .gitignore      Keeps secrets and state files out of Git
+└── README.md
+```
+
+## Project Phases
+
+| Phase | Name |
+|---|---|
+| 1 | Project Setup & Version Control |
+| 2 | Terraform Infrastructure |
+| 3 | Ansible Configuration |
+| 4 | Testing & Validation |
+| 5 | Documentation & Submission |
 
 ## Phase 1 – Project Setup & Version Control
 
+This phase prepares a secure, organized workspace before anything is created in AWS.
+
 ### Step 1.1 – Create the Private GitHub Repository
 
-I created a private GitHub repository to store and track all Terraform, Ansible and website code for this project.
-
-**Repository settings**
+I started by creating a private GitHub repository to store and track all Terraform, Ansible and website code for this project.
 
 | Setting | Value |
 |---|---|
@@ -15,19 +44,19 @@ I created a private GitHub repository to store and track all Terraform, Ansible 
 | Visibility | Private |
 | Initialized with | README |
 
-**Verify that the repository is private**
+**Commands**
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" https://github.com/WJDVS/aws-terraform-ansible-webserver
 ```
 
-Expected result: `404`, because GitHub hides private repositories from visitors who are not signed in with access.
+**Verification:** the command returns `404`, because GitHub hides private repositories from visitors who are not signed in with access.
 
 ![Private GitHub repository main page](docs/screenshots/phase1-step1-private-github-repo.png)
 
 ### Step 1.2 – Clone the Repository into WSL and Open It in VS Code
 
-I cloned the repository into the Linux filesystem in WSL2 and opened it in VS Code using the WSL extension. Keeping the project in `~` instead of `/mnt/c` gives faster file access and correct Linux file permissions. Because the repository is private, I signed in with GitHub CLI first.
+With the repository in place, I cloned it into the Linux filesystem in WSL2 and opened it in VS Code using the WSL extension. Keeping the project in `~` instead of `/mnt/c` gives faster file access and correct Linux file permissions. Because the repository is private, I signed in with GitHub CLI first.
 
 **Commands**
 
@@ -47,7 +76,7 @@ code .
 
 ### Step 1.3 – Create a Project IAM User and Verify the Tools
 
-I created a dedicated IAM user for this project instead of using the root account. It has terminal access only, and its login is stored in a named AWS CLI profile outside this repository. I then confirmed that every required tool runs inside WSL.
+Next, I created a dedicated IAM user for this project instead of using the root account. It has terminal access only, and its login is stored in a named AWS CLI profile outside this repository. I then confirmed that every required tool runs inside WSL.
 
 | Setting | Value |
 |---|---|
@@ -77,3 +106,27 @@ aws sts get-caller-identity --query Arn --output text | sed -E 's/[0-9]{12}/****
 ![Project IAM user permissions](docs/screenshots/phase1-step3-iam-user.png)
 
 ![Tool versions and masked AWS identity](docs/screenshots/phase1-step3-aws-caller-identity.png)
+
+### Step 1.4 – Create the Folder Structure and .gitignore
+
+With the tools verified, I separated the Terraform, Ansible, website and documentation files into their own folders. I also added a `.gitignore` file before creating any SSH keys or infrastructure, so sensitive files are never committed.
+
+| Excluded from Git | Reason |
+|---|---|
+| `*.pem` | SSH private keys |
+| `*.tfstate`, `*.tfstate.*` | Terraform state can contain sensitive values |
+| `.terraform/` | Downloaded plugins that can be recreated |
+| `terraform.tfvars` | Personal values, such as my IP address |
+| `*.retry` | Temporary Ansible files |
+
+**Commands**
+
+```bash
+mkdir -p terraform ansible site docs/screenshots
+touch terraform/.gitkeep ansible/.gitkeep site/.gitkeep
+git check-ignore -v test.pem terraform/terraform.tfstate terraform/terraform.tfvars
+```
+
+**Verification:** `git check-ignore -v` shows the rule that blocks each sensitive file.
+
+![Folder structure and .gitignore test](docs/screenshots/phase1-step4-folder-structure.png)
