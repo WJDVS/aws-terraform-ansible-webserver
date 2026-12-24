@@ -1,0 +1,15 @@
+# SSH private keys
+*.pem
+
+# Terraform state (can contain sensitive values)
+*.tfstate
+*.tfstate.*
+
+# Terraform downloads
+.terraform/
+
+# Terraform variable values
+terraform.tfvars
+
+# Ansible retry files
+*.retry
