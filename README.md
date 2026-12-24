@@ -44,3 +44,36 @@ code .
 **Verification:** `git status` reports a clean working tree on `main`, and VS Code shows **WSL: Ubuntu** in the bottom-left corner.
 
 ![Repository opened in VS Code connected to WSL](docs/screenshots/phase1-step2-vscode-wsl-clone.png)
+
+### Step 1.3 – Create a Project IAM User and Verify the Tools
+
+I created a dedicated IAM user for this project instead of using the root account. It has terminal access only, and its login is stored in a named AWS CLI profile outside this repository. I then confirmed that every required tool runs inside WSL.
+
+| Setting | Value |
+|---|---|
+| IAM user | `aws-terraform-ansible-webserver-admin` |
+| Policy | `AdministratorAccess` |
+| Console access | Disabled |
+| AWS CLI profile | `aws-terraform-ansible-webserver` |
+| Region | `us-east-1` |
+
+**Commands**
+
+```bash
+aws configure --profile aws-terraform-ansible-webserver
+export AWS_PROFILE=aws-terraform-ansible-webserver
+terraform version
+ansible --version | head -n 1
+git --version
+aws --version
+aws configure get region
+aws sts get-caller-identity --query Arn --output text | sed -E 's/[0-9]{12}/************/'
+```
+
+**Verification:** each tool prints a version, the region is `us-east-1`, and the identity ends with `user/aws-terraform-ansible-webserver-admin`. The account number is masked.
+
+**Security note:** `AdministratorAccess` keeps this learning project manageable. In production, I would grant only the permissions Terraform needs. The user and its access key are deleted during cleanup.
+
+![Project IAM user permissions](docs/screenshots/phase1-step3-iam-user.png)
+
+![Tool versions and masked AWS identity](docs/screenshots/phase1-step3-aws-caller-identity.png)
