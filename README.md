@@ -258,3 +258,33 @@ grep -n 's3:' iam.tf
 **Security note:** this follows the principle of least privilege. The server cannot upload, change or delete files, and it cannot read any other bucket through this role.
 
 ![IAM role code and permission check](docs/screenshots/phase2-step3-iam-role.png)
+
+### Step 2.4 – Define the S3 Bucket and Web Page
+
+I then created the web page and defined the private S3 bucket that stores it. Terraform uploads the page, and the EC2 instance reads it through the IAM role from Step 2.3.
+
+| File | Purpose |
+|---|---|
+| `site/index.html` | The "Hello, World!" page |
+| `terraform/s3.tf` | Defines the bucket, its public access block and the page upload |
+
+| Setting | Reason |
+|---|---|
+| Random suffix in the bucket name | Bucket names must be unique across all of AWS |
+| All public access blocked | Visitors reach the page through Nginx, never directly from S3 |
+| File fingerprint (`etag`) | Terraform uploads the page again only when it changes |
+| `force_destroy` | Lets cleanup delete the bucket while it contains the page |
+
+**Commands**
+
+```bash
+cd terraform
+terraform fmt -check && echo "Formatting OK"
+grep -n '^resource' s3.tf
+grep -cE '(block|ignore|restrict)_public.*= true' s3.tf
+grep -n 'Hello, World!' ../site/index.html
+```
+
+**Verification:** the formatting check passes, four resources are listed, and all four public access settings are turned on.
+
+![S3 bucket code and checks](docs/screenshots/phase2-step4-s3-bucket.png)
