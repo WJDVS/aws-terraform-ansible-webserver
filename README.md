@@ -226,3 +226,35 @@ grep -nE '^(data|resource)' data.tf security_group.tf
 **Security note:** SSH is never open to the internet. Its allowed address comes from `my_ip` in `terraform.tfvars`, which is excluded from Git.
 
 ![Security group code and checks](docs/screenshots/phase2-step2-security-group.png)
+
+### Step 2.3 – Define the IAM Role and Instance Profile
+
+Next, I defined how the server gets permission to read the web page from S3. Instead of storing access keys on the server, I used an IAM role, which provides temporary credentials automatically.
+
+| Resource | Purpose |
+|---|---|
+| `aws-terraform-ansible-webserver-ec2-role` | Role that only the EC2 service can use |
+| `aws-terraform-ansible-webserver-s3-read-policy` | Read-only permissions for the project bucket |
+| `aws-terraform-ansible-webserver-ec2-profile` | Attaches the role to the EC2 instance |
+
+**Permissions granted**
+
+| Permission | Applies to | Allows |
+|---|---|---|
+| `s3:ListBucket` | The project bucket | Seeing file names |
+| `s3:GetObject` | Files inside the project bucket | Downloading files |
+
+**Commands**
+
+```bash
+cd terraform
+terraform fmt -check && echo "Formatting OK"
+grep -nE '^(data|resource)' iam.tf
+grep -n 's3:' iam.tf
+```
+
+**Verification:** the formatting check passes, all six blocks are listed, and only two read-only S3 permissions appear.
+
+**Security note:** this follows the principle of least privilege. The server cannot upload, change or delete files, and it cannot read any other bucket through this role.
+
+![IAM role code and permission check](docs/screenshots/phase2-step3-iam-role.png)
