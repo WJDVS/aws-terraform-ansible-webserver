@@ -197,3 +197,32 @@ git check-ignore -v terraform.tfvars
 **Security note:** no access keys appear in the code. Terraform uses the AWS CLI profile from Step 1.3, and SSH access will be limited to the single IP address in `my_ip`.
 
 ![Terraform variables and formatting check](docs/screenshots/phase2-step1-terraform-variables.png)
+
+### Step 2.2 – Define the Security Group
+
+With the provider ready, I defined a security group, which acts as a firewall around the EC2 instance. It allows only the traffic this project needs.
+
+| Direction | Port | Source or destination | Purpose |
+|---|---|---|---|
+| Inbound | 22 | My IP address only | SSH access for Ansible |
+| Inbound | 80 | Anywhere | Visitors opening the web page |
+| Outbound | All | Anywhere | Software downloads and reading from S3 |
+
+| File | Purpose |
+|---|---|
+| `data.tf` | Looks up the existing default VPC |
+| `security_group.tf` | Defines the security group and its three rules |
+
+**Commands**
+
+```bash
+cd terraform
+terraform fmt -check && echo "Formatting OK"
+grep -nE '^(data|resource)' data.tf security_group.tf
+```
+
+**Verification:** the formatting check passes, and the list shows one data source and four resources. Terraform creates them in Step 2.7.
+
+**Security note:** SSH is never open to the internet. Its allowed address comes from `my_ip` in `terraform.tfvars`, which is excluded from Git.
+
+![Security group code and checks](docs/screenshots/phase2-step2-security-group.png)
