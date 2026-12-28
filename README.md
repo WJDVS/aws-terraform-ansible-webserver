@@ -326,3 +326,29 @@ aws ec2 describe-images --region us-east-1 --owners 099720109477 --filters 'Name
 - The instance requires tokens for its metadata service, which helps protect the role's credentials.
 
 ![EC2 instance code and Ubuntu image check](docs/screenshots/phase2-step5-ec2-instance.png)
+
+### Step 2.6 – Define the Outputs
+
+AWS assigns the server's address only when it creates the server. I defined outputs so Terraform prints the details needed for the next phase.
+
+| Output | Used for |
+|---|---|
+| `public_ip` | The Ansible inventory |
+| `bucket_name` | Telling Ansible where to find the web page |
+| `ssh_command` | Connecting to the server from WSL |
+| `website_url` | Opening the finished website |
+
+**Commands**
+
+```bash
+cd terraform
+terraform fmt -check && echo "Formatting OK"
+grep -nE '^output|value' outputs.tf
+ls *.tf
+```
+
+**Verification:** the formatting check passes, four outputs are listed, and all eight Terraform files are in place.
+
+**Security note:** the outputs contain no secrets. `ssh_command` shows where the private key is stored, not its contents.
+
+![Terraform outputs and file list](docs/screenshots/phase2-step6-outputs.png)
