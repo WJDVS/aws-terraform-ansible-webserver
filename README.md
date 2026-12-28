@@ -288,3 +288,41 @@ grep -n 'Hello, World!' ../site/index.html
 **Verification:** the formatting check passes, four resources are listed, and all four public access settings are turned on.
 
 ![S3 bucket code and checks](docs/screenshots/phase2-step4-s3-bucket.png)
+
+### Step 2.5 – Define the EC2 Instance
+
+With the firewall, permissions and storage defined, I brought them together in the EC2 instance that hosts the website.
+
+| Setting | Value |
+|---|---|
+| Name | `aws-terraform-ansible-webserver-ec2` |
+| Size | `t3.micro` |
+| Operating system | Ubuntu 24.04, from Canonical |
+| Network | Public subnet in the default VPC |
+| Disk | 8 GB gp3, encrypted |
+
+| Attached to the instance | Defined in |
+|---|---|
+| Security group | Step 2.2 |
+| IAM instance profile | Step 2.3 |
+| SSH key pair | Step 1.5 |
+
+**Commands**
+
+```bash
+cd terraform
+terraform fmt -check && echo "Formatting OK"
+grep -nE '^(data|resource)' data.tf ec2.tf
+grep -nE '_id|profile|key_name' ec2.tf
+aws ec2 describe-images --region us-east-1 --owners 099720109477 --filters 'Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*' --query 'sort_by(Images, &CreationDate)[-1].Name' --output text
+```
+
+**Verification:** the formatting check passes, all five blocks are listed, and AWS returns the name of an Ubuntu 24.04 image.
+
+**Design notes**
+
+- `data.tf` looks up the newest Ubuntu image and a subnet that supports `t3.micro`, so no IDs are hardcoded.
+- `ignore_changes` stops Terraform from replacing a working server when a newer image is released.
+- The instance requires tokens for its metadata service, which helps protect the role's credentials.
+
+![EC2 instance code and Ubuntu image check](docs/screenshots/phase2-step5-ec2-instance.png)
