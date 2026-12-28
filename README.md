@@ -165,3 +165,35 @@ ls -l ~/.ssh/aws-terraform-ansible-webserver-key.pem
 **Note:** this key pair is created manually, so `terraform destroy` does not remove it. It is deleted separately during cleanup.
 
 ![Private key permissions and EC2 key pair details](docs/screenshots/phase1-step5-ec2-key-pair.png)
+
+## Phase 2 – Terraform Infrastructure
+
+This phase defines every AWS resource as code, then creates them with a single workflow.
+
+### Step 2.1 – Configure the Provider and Variables
+
+I began by telling Terraform which plugins to use, which region to build in, and which values can change between deployments.
+
+| File | Purpose |
+|---|---|
+| `providers.tf` | Sets the Terraform and plugin versions, the region and the default tags |
+| `variables.tf` | Defines the inputs and checks that `my_ip` is a single address |
+| `terraform.tfvars.example` | Safe template that others can copy |
+| `terraform.tfvars` | My real values, excluded from Git |
+
+**Commands**
+
+```bash
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+MY_IP=$(curl -4 -s https://checkip.amazonaws.com)
+sed -i "s|203.0.113.10|${MY_IP}|" terraform.tfvars
+terraform fmt -check && echo "Formatting OK"
+git check-ignore -v terraform.tfvars
+```
+
+**Verification:** the formatting check passes, and Git confirms that `terraform.tfvars` is ignored.
+
+**Security note:** no access keys appear in the code. Terraform uses the AWS CLI profile from Step 1.3, and SSH access will be limited to the single IP address in `my_ip`.
+
+![Terraform variables and formatting check](docs/screenshots/phase2-step1-terraform-variables.png)
