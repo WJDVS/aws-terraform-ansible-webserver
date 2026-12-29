@@ -418,3 +418,28 @@ ansible-inventory --host webserver
 **Note:** if the server is rebuilt, it receives a new IP address, so `inventory.ini` must be updated.
 
 ![Ansible inventory and configuration check](docs/screenshots/phase3-step1-ansible-inventory.png)
+
+### Step 3.2 – Test the Connection with an Ansible Ping
+
+Before installing anything, I confirmed that Ansible could log in to the server and act as an administrator.
+
+| Check | Proves |
+|---|---|
+| Ansible ping | SSH, the key pair and Python all work |
+| Operating system | Ansible reached the Ubuntu 24.04 server |
+| `whoami` with `--become` | Ansible has the administrator rights needed to install software |
+
+**Commands**
+
+```bash
+cd ansible
+ansible webservers -m ansible.builtin.ping
+ansible webservers -m ansible.builtin.command -a "lsb_release -ds"
+ansible webservers -m ansible.builtin.command -a "whoami" --become
+```
+
+**Verification:** the ping returns `pong`, the server reports Ubuntu 24.04, and the last command returns `root`.
+
+**Security note:** the connection works only from my IP address, because the security group blocks SSH from everywhere else.
+
+![Successful Ansible ping and administrator check](docs/screenshots/phase3-step2-ansible-ping.png)
