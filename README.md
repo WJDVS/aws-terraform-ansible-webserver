@@ -752,3 +752,29 @@ grep -oE 'docs/[A-Za-z0-9/_-]+\.png' README.md | sort -u | while read -r f; do [
 **Verification:** every completed step is documented, and every image in this README exists in the repository.
 
 ![Finished README preview](docs/screenshots/phase5-step1-readme.png)
+
+### Step 5.2 – Check for Secrets
+
+Before sharing the project, I searched its files and its entire Git history for anything private. Git keeps old versions, so a deleted secret can still be found in an earlier commit.
+
+| Check | Result |
+|---|---|
+| Key, state and settings files | Never committed |
+| AWS access keys | None found |
+| Private SSH keys | None found |
+| GitHub tokens | None found |
+| Home IP address | Not found |
+| AWS account number | Not found |
+| Screenshots | Reviewed by eye |
+
+**Commands**
+
+```bash
+git log --all --name-only --format= | grep -E '\.(pem|csv|env|retry)$|\.tfstate|terraform\.tfvars$|\.terraform/'
+git log --all -p | grep -E '(AKIA|ASIA)[0-9A-Z]{16}'
+git log --all -p | grep -E 'BEGIN [A-Z ]*PRIVATE KEY'
+```
+
+**Verification:** each command prints nothing, which means no match was found anywhere in the history.
+
+![Security check results](docs/screenshots/phase5-step2-security-check.png)
