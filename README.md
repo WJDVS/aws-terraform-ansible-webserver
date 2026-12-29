@@ -443,3 +443,33 @@ ansible webservers -m ansible.builtin.command -a "whoami" --become
 **Security note:** the connection works only from my IP address, because the security group blocks SSH from everywhere else.
 
 ![Successful Ansible ping and administrator check](docs/screenshots/phase3-step2-ansible-ping.png)
+
+### Step 3.3 – Write the Ansible Playbook
+
+With the connection working, I wrote a playbook that describes how the server should be configured, from software updates to a running website.
+
+| Stage | What the playbook does |
+|---|---|
+| Update | Refreshes the package list and installs updates |
+| Install | Adds Nginx, unzip and AWS CLI v2 |
+| Deploy | Copies `index.html` from S3 using the server's IAM role |
+| Secure | Lets everyone read the page, but only the administrator edit it |
+| Run | Starts Nginx and enables it at boot |
+
+**Commands**
+
+```bash
+cd ansible
+ansible-playbook webserver.yml --syntax-check
+ansible-playbook webserver.yml --list-tasks
+```
+
+**Verification:** the syntax check finds no errors, and all 11 tasks are listed.
+
+**Design notes**
+
+- **AWS CLI v2** comes from Amazon's official installer, because Ubuntu 24.04 does not include an `awscli` package in its standard repositories.
+- **Idempotence:** `aws s3 cp` replaces the page on every run, even when it is identical. The playbook compares the page's SHA-256 checksum before and after the copy, and reports a change only when they differ.
+- **No access keys** are stored on the server. AWS CLI v2 uses temporary credentials from the IAM role.
+
+![Ansible playbook and task list](docs/screenshots/phase3-step3-ansible-playbook.png)

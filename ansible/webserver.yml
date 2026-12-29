@@ -1,0 +1,77 @@
+---
+- name: Configure the web server
+  hosts: webservers
+  become: true
+
+  vars:
+    page_path: /var/www/html/index.html
+
+  tasks:
+    - name: Refresh the package list
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 300
+      changed_when: false
+
+    - name: Update installed packages
+      ansible.builtin.apt:
+        upgrade: dist
+        lock_timeout: 300
+
+    - name: Install Nginx and unzip
+      ansible.builtin.apt:
+        name:
+          - nginx
+          - unzip
+        state: present
+        lock_timeout: 300
+
+    - name: Download and unpack AWS CLI v2
+      ansible.builtin.unarchive:
+        src: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+        dest: /tmp
+        remote_src: true
+        creates: /usr/local/bin/aws
+
+    - name: Install AWS CLI v2
+      ansible.builtin.command:
+        cmd: /tmp/aws/install
+        creates: /usr/local/bin/aws
+
+    - name: Record the page checksum before the copy
+      ansible.builtin.stat:
+        path: "{{ page_path }}"
+        checksum_algorithm: sha256
+      register: page_before
+
+    - name: Copy index.html from S3
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/aws s3 cp s3://{{ s3_bucket }}/index.html {{ page_path }}"
+      changed_when: false
+
+    - name: Record the page checksum after the copy
+      ansible.builtin.stat:
+        path: "{{ page_path }}"
+        checksum_algorithm: sha256
+      register: page_after
+
+    - name: Report whether the page changed
+      ansible.builtin.debug:
+        msg: "{{ 'Page updated' if page_changed else 'Page already up to date' }}"
+      vars:
+        page_changed: "{{ page_before.stat.checksum | default('') != page_after.stat.checksum }}"
+      changed_when: page_before.stat.checksum | default('') != page_after.stat.checksum
+
+    - name: Set the page owner and permissions
+      ansible.builtin.file:
+        path: "{{ page_path }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Start Nginx and enable it at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
