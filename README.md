@@ -386,3 +386,35 @@ terraform output
 ![Terraform results and outputs](docs/screenshots/phase2-step7-terraform-apply.png)
 
 ![EC2 instance running in the AWS console](docs/screenshots/phase2-step7-ec2-console.png)
+
+## Phase 3 – Ansible Configuration
+
+This phase turns the empty EC2 instance into a working web server.
+
+### Step 3.1 – Configure Ansible and the Inventory
+
+I started by telling Ansible which server to manage and how to connect to it. The address and bucket name come directly from the Terraform outputs.
+
+| File | Purpose |
+|---|---|
+| `ansible.cfg` | Sets the inventory location and the SSH behavior |
+| `inventory.ini` | Lists the server, login name, key location and bucket name |
+
+**Commands**
+
+```bash
+cd ansible
+terraform -chdir=../terraform output -raw public_ip
+terraform -chdir=../terraform output -raw bucket_name
+ansible --version | grep 'config file'
+ansible-inventory --graph
+ansible-inventory --host webserver
+```
+
+**Verification:** Ansible uses the project's `ansible.cfg`, and the inventory shows `webserver` with the EC2 public IP address.
+
+**Security note:** `inventory.ini` contains the private key's location, not the key itself. SSH remembers the server's identity after the first connection and refuses to connect if it changes unexpectedly.
+
+**Note:** if the server is rebuilt, it receives a new IP address, so `inventory.ini` must be updated.
+
+![Ansible inventory and configuration check](docs/screenshots/phase3-step1-ansible-inventory.png)
