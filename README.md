@@ -473,3 +473,30 @@ ansible-playbook webserver.yml --list-tasks
 - **No access keys** are stored on the server. AWS CLI v2 uses temporary credentials from the IAM role.
 
 ![Ansible playbook and task list](docs/screenshots/phase3-step3-ansible-playbook.png)
+
+### Step 3.4 – Run the Playbook
+
+I then ran the playbook, which updated the server, installed the software, copied the web page from S3 and started Nginx.
+
+**Commands**
+
+```bash
+cd ansible
+ansible-playbook webserver.yml
+ansible webservers -m ansible.builtin.command -a "aws --version"
+ansible webservers -m ansible.builtin.command -a "systemctl is-active nginx"
+ansible webservers -m ansible.builtin.command -a "systemctl is-enabled nginx"
+```
+
+**Verification**
+
+| Check | Result |
+|---|---|
+| Play recap | `failed=0` and `unreachable=0` |
+| Web page | Copied from S3 and reported as updated |
+| AWS CLI | Version 2 is installed |
+| Nginx | Running now, and starts automatically after a reboot |
+
+The successful S3 copy also proves that the IAM role works, because no access keys are stored on the server.
+
+![Successful playbook run and service checks](docs/screenshots/phase3-step4-playbook-run.png)
