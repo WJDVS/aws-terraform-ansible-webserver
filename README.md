@@ -1,34 +1,209 @@
 # aws-terraform-ansible-webserver
 
+A "Hello, World!" website on AWS, built entirely from code with Terraform and Ansible.
+
+## Contents
+
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Repository Structure](#repository-structure)
+- [Local Setup on Windows](#local-setup-on-windows)
+- [Deployment](#deployment)
+- [Code Explanation](#code-explanation)
+- [Cleanup](#cleanup)
+- [Lessons Learned](#lessons-learned)
+- [Project Phases](#project-phases)
+
 ## Overview
 
-This project deploys a "Hello, World!" web page on AWS using code instead of manual setup. Terraform creates the infrastructure, Ansible configures the EC2 server, and Nginx serves the page to visitors.
+This project deploys a web page on AWS using code instead of manual setup. Terraform creates the infrastructure, Ansible configures the EC2 server, and Nginx serves the page to visitors.
+
+| Technology | Role in this project |
+|---|---|
+| Terraform | Creates the AWS resources |
+| Ansible | Installs and configures software on the server |
+| Amazon EC2 | Runs the web server |
+| Amazon S3 | Stores the web page privately |
+| AWS IAM | Gives the server read-only access to the page |
+| Nginx | Serves the page on port 80 |
+| Git and GitHub | Track every change |
+
+**What this project demonstrates**
+
+- Infrastructure as Code with a preview before every change
+- Least-privilege access, with no access keys stored on the server
+- SSH limited to one IP address
+- Repeatable configuration, proven by a second run with `changed=0`
 
 ## Architecture
 
 ![Architecture diagram](docs/architecture.png)
 
+1. Terraform creates the AWS resources and uploads `index.html` to a private S3 bucket.
+2. Ansible connects to the EC2 instance over SSH and installs Nginx and AWS CLI v2.
+3. The instance copies `index.html` from S3 using temporary credentials from its IAM role.
+4. Visitors reach the page through the internet gateway on port 80.
+
 ## Repository Structure
 
 ```text
 aws-terraform-ansible-webserver/
-├── terraform/      Creates the AWS resources
-├── ansible/        Configures the EC2 instance
-├── site/           Holds the web page
-├── docs/           Architecture diagram and screenshots
-├── .gitignore      Keeps secrets and state files out of Git
+├── terraform/
+│   ├── providers.tf
+│   ├── variables.tf
+│   ├── terraform.tfvars.example
+│   ├── data.tf
+│   ├── security_group.tf
+│   ├── iam.tf
+│   ├── s3.tf
+│   ├── ec2.tf
+│   ├── outputs.tf
+│   └── .terraform.lock.hcl
+├── ansible/
+│   ├── ansible.cfg
+│   ├── inventory.ini
+│   └── webserver.yml
+├── site/
+│   └── index.html
+├── docs/
+│   ├── architecture.png
+│   └── screenshots/
+├── .gitignore
 └── README.md
 ```
 
+## Local Setup on Windows
+
+Ansible runs from Linux, so this project uses WSL2 (Windows Subsystem for Linux) on Windows 11.
+
+| Tool | Version used |
+|---|---|
+| WSL2 | Ubuntu |
+| Terraform | 1.17.2 |
+| Ansible | core 2.20.1 |
+| AWS CLI | 2.42.5 |
+| Git | 2.53.0 |
+| VS Code | With the WSL, Terraform and Ansible extensions |
+
+**Windows and WSL notes**
+
+- Keep the project in the Linux home folder (`~`), not under `/mnt/c`. SSH key permissions do not work correctly there.
+- Open the project from Ubuntu with `code .`, and check that VS Code shows **WSL: Ubuntu** in the bottom-left corner.
+- Install Terraform, Ansible and AWS CLI inside WSL. Windows versions are separate.
+- Run `export AWS_PROFILE=aws-terraform-ansible-webserver` in every new terminal.
+
+## Deployment
+
+These steps assume an AWS account and an IAM user that can create the resources.
+
+**1. Clone the repository and sign in to AWS**
+
+```bash
+git clone https://github.com/WJDVS/aws-terraform-ansible-webserver.git
+cd aws-terraform-ansible-webserver
+aws configure --profile aws-terraform-ansible-webserver
+export AWS_PROFILE=aws-terraform-ansible-webserver
+```
+
+**2. Create the SSH key pair**
+
+```bash
+mkdir -p ~/.ssh
+aws ec2 create-key-pair \
+  --region us-east-1 \
+  --key-name aws-terraform-ansible-webserver-key \
+  --key-type ed25519 \
+  --key-format pem \
+  --query 'KeyMaterial' \
+  --output text > ~/.ssh/aws-terraform-ansible-webserver-key.pem
+chmod 400 ~/.ssh/aws-terraform-ansible-webserver-key.pem
+```
+
+**3. Create the infrastructure**
+
+```bash
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+MY_IP=$(curl -4 -s https://checkip.amazonaws.com)
+sed -i "s|203.0.113.10|${MY_IP}|" terraform.tfvars
+terraform init
+terraform plan
+terraform apply
+```
+
+**4. Point Ansible at the new server**
+
+```bash
+cd ../ansible
+PUBLIC_IP=$(terraform -chdir=../terraform output -raw public_ip)
+BUCKET_NAME=$(terraform -chdir=../terraform output -raw bucket_name)
+sed -i "s|ansible_host=.*|ansible_host=${PUBLIC_IP}|; s|s3_bucket=.*|s3_bucket=${BUCKET_NAME}|" inventory.ini
+```
+
+**5. Configure the server and get the website address**
+
+```bash
+ansible webservers -m ansible.builtin.ping
+ansible-playbook webserver.yml
+terraform -chdir=../terraform output -raw website_url
+```
+
+## Code Explanation
+
+| File | What it does |
+|---|---|
+| `providers.tf` | Sets the plugin versions, the region and the tags added to every resource |
+| `variables.tf` | Defines the inputs and rejects an invalid SSH address |
+| `data.tf` | Looks up the default VPC, a suitable subnet and the newest Ubuntu 24.04 image |
+| `security_group.tf` | Allows SSH from one IP address and HTTP from anywhere |
+| `iam.tf` | Creates the read-only role and attaches it through an instance profile |
+| `s3.tf` | Creates the private bucket and uploads the page |
+| `ec2.tf` | Creates the server and connects the firewall, role and key to it |
+| `outputs.tf` | Prints the server address, bucket name, SSH command and website address |
+| `ansible.cfg` | Sets the inventory location and SSH behavior |
+| `inventory.ini` | Lists the server and how to connect to it |
+| `webserver.yml` | Updates the server, installs the software, copies the page and starts Nginx |
+
+**How the playbook avoids false changes:** `aws s3 cp` replaces the page on every run, even when it is identical. The playbook compares the page's checksum before and after the copy, and reports a change only when they differ.
+
+## Cleanup
+
+The server costs about $0.39 per day at us-east-1 prices, without free tier or credits. To stop all charges, destroy the infrastructure first:
+
+```bash
+cd terraform
+export AWS_PROFILE=aws-terraform-ansible-webserver
+terraform destroy
+```
+
+Then remove the key pair, which Terraform does not manage:
+
+```bash
+aws ec2 delete-key-pair --region us-east-1 --key-name aws-terraform-ansible-webserver-key
+```
+
+Finally, delete the project IAM user and its access key from a different administrator login.
+
+## Lessons Learned
+
+- **Repeatable does not always mean honest.** Copying a file from S3 succeeds every time, so I had to compare checksums to know whether anything really changed.
+- **Permissions belong to the server, not in a file.** An IAM role removed the need to store access keys on the instance.
+- **The working folder matters.** Running `git add .` inside a subfolder skipped my README, so I now check `git status` before every commit.
+- **Small checks save time.** Testing the Ansible connection first meant that any later error had to come from the playbook.
+
+**Possible improvements:** HTTPS with a domain name, remote Terraform state, narrower IAM permissions for deployment, and a CI/CD pipeline.
+
 ## Project Phases
 
-| Phase | Name |
-|---|---|
-| 1 | Project Setup & Version Control |
-| 2 | Terraform Infrastructure |
-| 3 | Ansible Configuration |
-| 4 | Testing & Validation |
-| 5 | Documentation & Submission |
+| Phase | Name | Steps |
+|---|---|---|
+| 1 | Project Setup & Version Control | 5 |
+| 2 | Terraform Infrastructure | 7 |
+| 3 | Ansible Configuration | 4 |
+| 4 | Testing & Validation | 2 |
+| 5 | Documentation & Submission | 4 |
+
+The sections below record each step, with its commands, results and screenshots.
 
 ## Phase 1 – Project Setup & Version Control
 
@@ -559,3 +734,21 @@ ansible-playbook webserver.yml | tail -n 14
 **Why it matters:** the same commands can be run at any time to confirm that the server still matches the code. An unexpected change would reveal drift, such as a manual edit.
 
 ![Terraform and Ansible repeat runs with no changes](docs/screenshots/phase4-step2-idempotence.png)
+## Phase 5 – Documentation & Submission
+
+This phase prepares the project for review and closes it safely.
+
+### Step 5.1 – Finish the README
+
+I organized this README so a reader can understand the project quickly, deploy it, and follow how it was built.
+
+**Commands**
+
+```bash
+grep -c '^### Step' README.md
+grep -oE 'docs/[A-Za-z0-9/_-]+\.png' README.md | sort -u | while read -r f; do [ -f "$f" ] || echo "Missing: $f"; done; echo "Image check finished"
+```
+
+**Verification:** every completed step is documented, and every image in this README exists in the repository.
+
+![Finished README preview](docs/screenshots/phase5-step1-readme.png)
