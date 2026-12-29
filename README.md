@@ -352,3 +352,37 @@ ls *.tf
 **Security note:** the outputs contain no secrets. `ssh_command` shows where the private key is stored, not its contents.
 
 ![Terraform outputs and file list](docs/screenshots/phase2-step6-outputs.png)
+
+### Step 2.7 – Build the Infrastructure
+
+With every resource defined, I used the standard Terraform workflow to preview the changes and then create them in AWS.
+
+| Command | Purpose |
+|---|---|
+| `terraform init` | Downloads the required plugins |
+| `terraform validate` | Checks that the files work together |
+| `terraform plan` | Previews the changes |
+| `terraform apply` | Creates the resources after approval |
+
+**Commands**
+
+```bash
+cd terraform
+export AWS_PROFILE=aws-terraform-ansible-webserver
+terraform init
+terraform fmt -check && echo "Formatting OK"
+terraform validate
+terraform plan
+terraform apply
+terraform state list | grep -vc '^data\.'
+aws s3 ls "s3://$(terraform output -raw bucket_name)"
+terraform output
+```
+
+**Verification:** Terraform created 13 resources, the bucket contains `index.html`, and the EC2 instance is running.
+
+**State and lock files:** `terraform.tfstate` stays on my workstation because it can contain sensitive values. `.terraform.lock.hcl` is committed so the project uses the same plugin versions on any computer.
+
+![Terraform results and outputs](docs/screenshots/phase2-step7-terraform-apply.png)
+
+![EC2 instance running in the AWS console](docs/screenshots/phase2-step7-ec2-console.png)
