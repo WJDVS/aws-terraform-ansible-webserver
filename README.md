@@ -500,3 +500,37 @@ ansible webservers -m ansible.builtin.command -a "systemctl is-enabled nginx"
 The successful S3 copy also proves that the IAM role works, because no access keys are stored on the server.
 
 ![Successful playbook run and service checks](docs/screenshots/phase3-step4-playbook-run.png)
+
+## Phase 4 – Testing & Validation
+
+This phase proves that the website works for visitors and that the automation is safe to run again.
+
+### Step 4.1 – Test the Website
+
+I tested the live website in a browser and from the terminal, then confirmed that the S3 bucket is not open to the public.
+
+| Test | Expected result | Proves |
+|---|---|---|
+| Open the website in a browser | "Hello, World!" appears | Visitors can reach the page |
+| `curl -i` | `200 OK` from `nginx` | The web server responds correctly |
+| Compare the live page with `site/index.html` | No differences | The correct file was deployed |
+| Open the file directly from S3 | `403` | The bucket is private |
+
+**Commands**
+
+```bash
+cd terraform
+URL=$(terraform output -raw website_url)
+BUCKET=$(terraform output -raw bucket_name)
+curl -i "$URL"
+curl -s "$URL" | diff - ../site/index.html && echo "Page matches site/index.html"
+curl -s -o /dev/null -w "S3 direct access: %{http_code}\n" "https://${BUCKET}.s3.us-east-1.amazonaws.com/index.html"
+```
+
+**Verification:** the page loads in the browser, `curl` returns `200 OK`, the live page matches the original file, and direct S3 access is refused.
+
+**Note:** the site uses HTTP because this project does not include a domain name or certificate. A production website would use HTTPS.
+
+![Hello, World! page in a browser](docs/screenshots/phase4-step1-browser-hello-world.png)
+
+![Website and S3 access tests from the terminal](docs/screenshots/phase4-step1-curl-hello-world.png)
