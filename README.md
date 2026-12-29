@@ -534,3 +534,28 @@ curl -s -o /dev/null -w "S3 direct access: %{http_code}\n" "https://${BUCKET}.s3
 ![Hello, World! page in a browser](docs/screenshots/phase4-step1-browser-hello-world.png)
 
 ![Website and S3 access tests from the terminal](docs/screenshots/phase4-step1-curl-hello-world.png)
+
+### Step 4.2 – Test Idempotence
+
+Finally, I ran both tools again to prove that repeating them does not change a system that is already correct.
+
+| Test | First run | Repeat run |
+|---|---|---|
+| Terraform | 13 resources added | No changes |
+| Ansible | `changed=5` | `changed=0` |
+| Web page | Page updated | Page already up to date |
+
+**Commands**
+
+```bash
+cd ansible
+export AWS_PROFILE=aws-terraform-ansible-webserver
+terraform -chdir=../terraform plan -no-color | grep -E "No changes|Plan:"
+ansible-playbook webserver.yml | tail -n 14
+```
+
+**Verification:** Terraform reports that the infrastructure matches the configuration, and the playbook reports `changed=0` and `failed=0`.
+
+**Why it matters:** the same commands can be run at any time to confirm that the server still matches the code. An unexpected change would reveal drift, such as a manual edit.
+
+![Terraform and Ansible repeat runs with no changes](docs/screenshots/phase4-step2-idempotence.png)
