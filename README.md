@@ -201,7 +201,7 @@ Finally, delete the project IAM user and its access key from a different adminis
 | 2 | Terraform Infrastructure | 7 |
 | 3 | Ansible Configuration | 4 |
 | 4 | Testing & Validation | 2 |
-| 5 | Documentation & Submission | 4 |
+| 5 | Documentation & Submission | 2 |
 
 The sections below record each step, with its commands, results and screenshots.
 
@@ -226,6 +226,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://github.com/WJDVS/aws-terraform-
 ```
 
 **Verification:** the command returns `404`, because GitHub hides private repositories from visitors who are not signed in with access.
+
+**Note:** the repository was private while I built the project. It is now public, so the same command returns `200`.
 
 ![Private GitHub repository main page](docs/screenshots/phase1-step1-private-github-repo.png)
 
@@ -736,7 +738,7 @@ ansible-playbook webserver.yml | tail -n 14
 ![Terraform and Ansible repeat runs with no changes](docs/screenshots/phase4-step2-idempotence.png)
 ## Phase 5 – Documentation & Submission
 
-This phase prepares the project for review and closes it safely.
+This phase prepares the project for review.
 
 ### Step 5.1 – Finish the README
 
